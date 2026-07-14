@@ -1,12 +1,9 @@
-"""
-Aether — Full Model
-====================
 
-AetherModel: the complete architecture.
-  - Stack of AetherBlocks with Asymmetric Depth Routing
-  - Ternary-quantized embeddings
-  - Weight-tied input/output embeddings
-  - Generation with sampling strategies
+"""
+Aether — Transformer Model
+==========================
+
+AetherModel: a standard Transformer architecture with ternary weights.
 """
 
 import torch
@@ -16,20 +13,12 @@ import math
 from typing import Optional, List, Tuple
 
 from .config import AetherConfig
-from .layers import AetherBlock, TernaryLinear
-from .routing import AsymmetricDepthRouter
+from .layers import TransformerBlock, TernaryLinear
 
 
 class AetherModel(nn.Module):
     """
-    Aether Language Model.
-
-    The first architecture designed to be simultaneously:
-      • Smarter than Transformers   (causal world model)
-      • 20x smaller                 (ternary weights)
-      • Trains on a phone           (O(n log n), no GPU needed)
-      • Infinite context            (hierarchical memory)
-      • Continuously learning       (fast weights)
+    Aether Language Model, now based on a standard Transformer architecture.
 
     Usage:
         config = AetherConfig.micro()
@@ -46,45 +35,29 @@ class AetherModel(nn.Module):
 
         # ── Embeddings ──────────────────────────────────────
         self.token_emb = nn.Embedding(config.vocab_size, dim)
+        self.pos_emb = nn.Embedding(config.max_seq_len, dim) # Positional Embedding
         self.emb_drop = nn.Dropout(config.dropout)
 
-        # ── Asymmetric Depth Router ──────────────────────────
-        self.depth_router = AsymmetricDepthRouter(dim, threshold=0.8)
-
-        # ── Aether Blocks ────────────────────────────────────
-        # Deeper layers get world model + continuous learning
-        # (shallow layers just do pattern matching)
+        # ── Transformer Blocks ──────────────────────────────
         self.blocks = nn.ModuleList([
-            AetherBlock(
-                config,
-                use_world_model=(
-                    config.use_causal_model
-                    and i >= config.num_layers // 2     # last half of layers
-                ),
-                use_continuous=(
-                    config.use_continuous_learning
-                    and i >= config.num_layers * 3 // 4  # last quarter
-                ),
+            TransformerBlock(
+                dim,
+                config.num_heads,
+                config.ffn_mult,
+                config.dropout,
             )
-            for i in range(config.num_layers)
+            for _ in range(config.num_layers)
         ])
 
         # ── Output ───────────────────────────────────────────
-        self.final_norm = nn.RMSNorm(dim)
+        self.final_norm = nn.LayerNorm(dim)
         self.lm_head = nn.Linear(dim, config.vocab_size, bias=False)
 
         # Weight tying: input & output embeddings share weights
-        # Saves ~vocab_size × dim parameters
         self.lm_head.weight = self.token_emb.weight
 
         # ── Init ─────────────────────────────────────────────
         self.apply(self._init_weights)
-
-        # Scale residual projections for stability (GPT-2 trick)
-        for name, p in self.named_parameters():
-            if name.endswith("out_proj.weight") or name.endswith("value_proj.weight"):
-                nn.init.normal_(p, mean=0.0,
-                                std=0.02 / math.sqrt(2 * config.num_layers))
 
         print(f"Aether model initialized: {self.num_parameters():,} parameters "
               f"({self.size_mb():.1f} MB ternary)")
@@ -113,49 +86,21 @@ class AetherModel(nn.Module):
         B, S = input_ids.shape
         device = input_ids.device
 
-        # Embed tokens
+        # Embed tokens and add positional embeddings
         x = self.token_emb(input_ids)           # (B, S, D)
+        position_ids = torch.arange(0, S, dtype=torch.long, device=device)
+        x = x + self.pos_emb(position_ids)      # (B, S, D)
         x = self.emb_drop(x)
 
-        # Track depth routing state
-        accumulated_halt = torch.zeros(B, S, device=device)
-        stats = {"load_balance_loss": 0.0, "avg_depth": 0.0,
-                 "avg_confidence": 0.0}
-
-        # ── Process through blocks with Asymmetric Depth Routing ──
-        active_count = 0
-        for i, block in enumerate(self.blocks):
-            # Check which tokens still need processing
-            _, should_continue, accumulated_halt = self.depth_router(
-                x, accumulated_halt
-            )
-
-            # All tokens halted → stop early
-            if not should_continue.any() and i > self.config.min_layers:
-                stats["avg_depth"] = (i + 1) / self.config.num_layers
-                break
-
-            # Zero out halted tokens (they pass through unchanged)
-            active_mask = should_continue.unsqueeze(-1).float()
-
-            x_new, block_stats = block(x, mask)
-            x = x + active_mask * (x_new - x)  # blend: halted tokens unchanged
-
-            stats["load_balance_loss"] += block_stats.get("load_balance_loss", 0)
-            if "confidence" in block_stats:
-                stats["avg_confidence"] += block_stats["confidence"]
-            active_count += 1
-        else:
-            stats["avg_depth"] = 1.0
-
-        stats["load_balance_loss"] /= max(active_count, 1)
-        stats["avg_confidence"] /= max(active_count, 1)
+        # ── Process through Transformer blocks ──
+        for block in self.blocks:
+            x = block(x, mask)
 
         # ── Output projection ──────────────────────────────────
         x = self.final_norm(x)
         logits = self.lm_head(x)                # (B, S, vocab)
 
-        result = {"logits": logits, "stats": stats}
+        result = {"logits": logits, "stats": {}}
 
         # ── Loss (training) ────────────────────────────────────
         if targets is not None:
@@ -164,9 +109,7 @@ class AetherModel(nn.Module):
                 targets.reshape(-1),
                 ignore_index=-100,
             )
-            # Add load balancing loss (encourages expert diversity)
-            total_loss = lm_loss + 0.01 * stats["load_balance_loss"]
-            result["loss"] = total_loss
+            result["loss"] = lm_loss
             result["lm_loss"] = lm_loss
 
         return result
@@ -258,12 +201,11 @@ class AetherModel(nn.Module):
             f"  Dim:          {self.config.dim}",
             f"  Layers:       {self.config.num_layers}",
             f"  Heads:        {self.config.num_heads}",
-            f"  Experts:      {self.config.num_experts}",
             f"  Parameters:   {self.num_parameters():,}",
             f"  Size (FP32):  {self.size_float32_mb():.1f} MB",
             f"  Size (1.58b): {self.size_mb():.1f} MB  ← deploy",
             f"  Compression:  {self.size_float32_mb()/self.size_mb():.1f}x",
-            f"  Context cap:  {self.blocks[0].memory.get_effective_context_size():,} slots",
+            f"  Context cap:  {self.config.max_seq_len:,} slots",
             "=" * 50,
         ]
         return "\n".join(lines)

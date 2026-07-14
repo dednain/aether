@@ -1,3 +1,4 @@
+
 """
 Aether Training Script
 =======================
@@ -144,11 +145,10 @@ class AetherTrainer:
                 elapsed = time.time() - t0
                 tok_per_sec = total_tokens / elapsed
                 ppl = math.exp(min(loss.item(), 100))
-                depth = out["stats"].get("avg_depth", 1.0)
                 print(
                     f"  step {self.step:6d} | loss {loss.item():.4f} "
                     f"| ppl {ppl:.1f} | lr {lr:.2e} "
-                    f"| depth {depth:.1%} | {tok_per_sec:.0f} tok/s"
+                    f"| {tok_per_sec:.0f} tok/s"
                 )
 
             if self.step >= self.cfg["max_steps"]:

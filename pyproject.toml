@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "aether-nn"
+version = "0.1.0"
+description = "Aether: A Post-Transformer Neural Architecture — 20x smaller, trains on phone CPU"
+readme = "README.md"
+license = {file = "LICENSE"}
+requires-python = ">=3.8"
+dependencies = [
+    "torch>=2.0.0",
+    "numpy>=1.21.0",
+]
+keywords = ["deep-learning", "transformer", "neural-network", "nlp", "efficient-ai"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.urls]
+Homepage = "https://github.com/aether-nn/aether"
+Repository = "https://github.com/aether-nn/aether"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["aether*"]

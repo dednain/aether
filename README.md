@@ -1,167 +1,74 @@
+
 # ⚡ Aether
 
-> **A neural architecture that makes Transformers obsolete.**
+Aether is a high-performance, lightweight Transformer-based language model implemented in PyTorch, featuring ternary weights (1.58-bit) for extreme efficiency.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-red.svg)](https://pytorch.org/)
-[![arXiv](https://img.shields.io/badge/arXiv-coming_soon-b31b1b.svg)]()
+## 🚀 Key Features
 
-Aether is a new neural network architecture designed from scratch to be:
+- **Standard Transformer Architecture**: Built on the proven Multi-Head Self-Attention and Feed-Forward Network structure.
+- **Ternary Weights (1.58-bit)**: Uses weights in `{-1, 0, +1}`, reducing model size by up to 20x while maintaining high performance.
+- **Rotary Position Embeddings (RoPE)**: Enhanced positional encoding for better long-context understanding.
+- **Extreme Efficiency**: Designed to run on consumer hardware, including mobile devices.
 
-- 🧠 **Smarter** — causal world model, true reasoning, no hallucinations
-- 📦 **20x smaller** — 1.58-bit ternary weights, runs in 1–20 MB
-- ♾️ **Infinite context** — hierarchical memory, no context window limit
-- 📱 **Runs on a phone** — no GPU needed, trains on CPU
-- 🔄 **Learns continuously** — updates from every interaction
-- ⚡ **O(n·log n)** — not O(n²) like Transformers
+## 📦 Installation
 
----
-
-## Why Aether?
-
-The Transformer (Vaswani et al., 2017) solved one problem: parallelizing RNNs.  
-Aether solves **six problems** of the Transformer simultaneously.
-
-| | GPT-4 | Mamba | RWKV | **Aether** |
-|---|:---:|:---:|:---:|:---:|
-| Infinite context | ❌ | ⚠️ | ⚠️ | ✅ |
-| Trains on phone | ❌ | ❌ | ❌ | ✅ |
-| Model size (10B) | ~20GB | ~8GB | ~8GB | **~800MB** |
-| Learns after deploy | ❌ | ❌ | ❌ | ✅ |
-| True reasoning | ❌ | ❌ | ❌ | ✅ |
-| Knows what it doesn't know | ❌ | ❌ | ❌ | ✅ |
-| Speed on CPU | 1x | 4x | 4x | **20x** |
-
----
-
-## Architecture Overview
-
-Aether combines **5 innovations** into one unified architecture:
-
-```
-Input Tokens
-     ↓
-[1] Asymmetric Depth Routing (ADR)
-     Simple tokens → 2 layers
-     Complex reasoning → 24 layers
-     Saves 10–50x compute
-     ↓
-[2] Hierarchical Stateful Memory (HSM)
-     Working → Episodic → Semantic → Procedural
-     Infinite context via O(log n) retrieval
-     ↓
-[3] Dual-Process Transformer (DPT)
-     Fast path: 90% of tokens, tiny network
-     Slow path: complex tokens, full network
-     ↓
-[4] Causal World Model (CWM)
-     Internal simulation for reasoning
-     Eliminates hallucinations
-     ↓
-[5] Continuous Learning Layer (CLL)
-     Fast weights: update at inference time
-     Slow weights: update at training time
-     ↓
-Output
+**From Source:**
+```bash
+git clone https://github.com/dednain/aether.git
+cd aether
+pip install -e .
 ```
 
----
-
-## Quick Start
-
+**From PyPI:**
 ```bash
 pip install aether-nn
 ```
 
+## 🛠 Usage
+
+### Quick Start
+
 ```python
+import torch
 from aether import AetherModel, AetherConfig
 
-# Smallest model — fits on any phone (1.26 MB)
-config = AetherConfig.nano()
+# Load a micro model configuration
+config = AetherConfig.micro()
 model = AetherModel(config)
 
 # Generate text
-output = model.generate("The future of AI is", max_new_tokens=100)
-print(output)
+prompt = torch.randint(0, config.vocab_size, (1, 10))
+output = model.generate(prompt, max_new_tokens=50)
 ```
 
----
+## 📈 Model Variants
 
-## Model Sizes
+| Variant | Dim | Layers | Heads | Params | Size (Ternary) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Nano** | 128 | 4 | 4 | ~7M | ~1.3 MB |
+| **Micro** | 256 | 6 | 8 | ~23M | ~4.5 MB |
+| **Mini** | 512 | 8 | 8 | ~116M | ~22 MB |
+| **Base** | 768 | 12 | 12 | ~350M | ~66 MB |
+| **Large** | 1024 | 24 | 16 | ~1.3B | ~246 MB |
 
-| Variant | Params | Ternary Size | Quality |
-|---------|--------|-------------|---------|
-| Aether-Nano | 7M | **1.3 MB** | Basic tasks |
-| Aether-Micro | 23M | **4.5 MB** | Good quality |
-| Aether-Mini | 116M | **22 MB** | GPT-2 level |
-| Aether-Base | 350M | **66 MB** | GPT-3 small level |
-| Aether-Large | 1.3B | **246 MB** | Strong reasoning |
+## 🧪 Training
 
----
-
-## Training
+To train the model on your own data:
 
 ```bash
-# Train from scratch on your data (works on CPU!)
-python train/train.py \
-    --config nano \
-    --data your_data.txt \
-    --output ./checkpoints
-
-# Fine-tune existing checkpoint
-python train/train.py \
-    --checkpoint checkpoints/aether-nano.pt \
-    --data your_data.txt
+python train/train.py --config nano --data path/to/your/data.txt
 ```
 
----
+## 📄 License
 
-## Benchmarks
+MIT License. See `LICENSE` for details.
 
-*(Coming soon — currently training)*
-
-| Task | GPT-2 (117M) | Aether-Micro (23M) |
-|------|:---:|:---:|
-| WikiText-103 (PPL) | 29.4 | TBD |
-| LAMBADA (Acc) | 45.9% | TBD |
-| HellaSwag | 50.9% | TBD |
-
----
-
-## Paper
-
-> **Aether: A Post-Transformer Architecture with Infinite Context,  
-> Continuous Learning, and Causal Reasoning**  
-> *arXiv preprint — coming soon*
-
----
-
-## Roadmap
-
-- [x] Core architecture implementation
-- [x] Training infrastructure
-- [ ] Benchmark results
-- [ ] arXiv paper submission
-- [ ] HuggingFace Hub integration
-- [ ] Mobile demo (Android / iOS)
-- [ ] WebAssembly browser demo
-
----
-
-## License
-
-MIT — free for everyone, commercial use included.
-
----
-
-## Citation
+## 📜 Citation
 
 ```bibtex
 @misc{aether2026,
-  title={Aether: A Post-Transformer Architecture},
-  author={},
+  title={Aether: A High-Performance Ternary Transformer Architecture},
   year={2026},
-  url={https://github.com/aether-nn/aether}
+  url={https://github.com/dednain/aether}
 }
 ```

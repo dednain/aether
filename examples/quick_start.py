@@ -1,3 +1,4 @@
+
 """
 Aether Quick Start
 ==================
@@ -55,20 +56,9 @@ def demo():
         out = model(ids)
 
     logits = out["logits"]
-    stats = out["stats"]
     print(f"  Output logits: {logits.shape}")
-    print(f"  Avg depth used: {stats['avg_depth']:.1%} of layers")
-    print(f"  Load balance loss: {stats['load_balance_loss']:.4f}")
 
-    # ── 3. Memory capacity ───────────────────────────────────
-    print("\n🧠 Memory Capacity:")
-    print("-" * 55)
-    mem_slots = model.blocks[0].memory.get_effective_context_size()
-    print(f"  Effective context slots: {mem_slots:,}")
-    print(f"  (standard Transformer 512 seq → 512 slots)")
-    print(f"  (Aether-Nano → {mem_slots:,} slots = {mem_slots//512:.0f}x more)")
-
-    # ── 4. Training loss ─────────────────────────────────────
+    # ── 3. Training loss ─────────────────────────────────────
     print("\n📈 Training Step:")
     print("-" * 55)
     x = torch.randint(0, 256, (2, 64))   # batch=2, seq=64
@@ -81,7 +71,7 @@ def demo():
     out["loss"].backward()
     print(f"  Backward pass: ✅")
 
-    # ── 5. Generation (untrained model) ─────────────────────
+    # ── 4. Generation (untrained model) ─────────────────────
     print("\n✍️  Generation (untrained = random, just testing pipeline):")
     print("-" * 55)
     model.eval()
